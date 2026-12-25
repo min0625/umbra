@@ -16,8 +16,8 @@ export const jdOfYear = (year) => jdFromDate(Date.UTC(year, 0, 1))
 
 // TT - UT1 in seconds every five years from 1900. Observed up to 2025, then the
 // long-term model of Stephenson, Morrison & Hohenkerk (2016). Nobody can predict the
-// Earth's rotation well: treat late-century values as good to tens of seconds, and each
-// second as shifting an eclipse track by up to 0.46 km in longitude.
+// Earth's rotation well: by 2100 this may be off by a minute or more, and each second
+// moves an eclipse track by up to 0.46 km in longitude.
 const DELTA_T = [
   -1.98, 4.92, 11.14, 17.48, 21.62, 23.79, 24.42, 24.16, 24.42, 27.05, // 1900-1945
   28.93, 30.41, 33.07, 35.09, 39.93, 45.48, 50.54, 54.34, 56.86, 60.79, // 1950-1995
