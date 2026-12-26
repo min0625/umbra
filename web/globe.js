@@ -216,33 +216,46 @@ export class Globe {
     const radius = this.radius
     c.setTransform(ratio, 0, 0, ratio, 0, 0)
     c.clearRect(0, 0, w, h)
+    // Points behind the globe are moved to its rim, so that shapes reaching round it end there.
     const project = ({ lat, lon }) => {
       const n = [Math.cos(lat * DEG) * Math.cos(lon * DEG), Math.cos(lat * DEG) * Math.sin(lon * DEG), Math.sin(lat * DEG)]
-      return { x: w / 2 + dot(n, right) * radius, y: h / 2 - dot(n, up) * radius, front: dot(n, out) > 0 }
+      const front = dot(n, out) > 0
+      const x = dot(n, right), y = dot(n, up)
+      const scale = front ? radius : radius / Math.hypot(x, y)
+      return { x: w / 2 + x * scale, y: h / 2 - y * scale, front }
     }
 
-    const points = path.map((p) => ({ mid: project(p.center), a: p.left && project(p.left), b: p.right && project(p.right) }))
     c.fillStyle = 'rgba(255, 77, 109, .38)'
     c.beginPath()
-    points.forEach((p, i) => {
-      const q = points[i + 1]
-      if (!q || ![p.a, p.b, q.a, q.b].every((e) => e?.front)) return
-      c.moveTo(p.a.x, p.a.y)
-      c.lineTo(q.a.x, q.a.y)
-      c.lineTo(q.b.x, q.b.y)
-      c.lineTo(p.b.x, p.b.y)
+    const triangle = (p, q, r) => {
+      if (!p.front && !q.front && !r.front) return
+      // All wound the same way, so that where they overlap they do not cancel out.
+      const turn = (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x)
+      c.moveTo(p.x, p.y)
+      for (const e of turn < 0 ? [r, q] : [q, r]) c.lineTo(e.x, e.y)
       c.closePath()
-    })
+    }
+    const band = (lines) => lines.reduce((p, q) => {
+      if (p && q) {
+        triangle(p[0], p[1], q[0])
+        triangle(p[1], q[0], q[1])
+      }
+      return q
+    }, null)
+    band(path.map((p) => [project(p.left), project(p.right)]))
+    band(path.map((p) => p.limb && p.limb.map(project)))
     c.fill()
+
     c.strokeStyle = '#ff4d6d'
     c.lineWidth = 1.5
     c.beginPath()
-    points.forEach((p, i) => {
-      const q = points[i + 1]
-      if (!q || !p.mid.front || !q.mid.front) return
-      c.moveTo(p.mid.x, p.mid.y)
-      c.lineTo(q.mid.x, q.mid.y)
-    })
+    path.filter((p) => p.center).map((p) => project(p.center)).reduce((p, q) => {
+      if (p?.front || q.front) {
+        c.moveTo((p ?? q).x, (p ?? q).y)
+        c.lineTo(q.x, q.y)
+      }
+      return q
+    }, null)
     c.stroke()
 
     if (!site) return

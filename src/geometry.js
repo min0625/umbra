@@ -41,15 +41,21 @@ export const toGeodetic = ([x, y, z]) => ({
 export const surfaceNormal = ([x, y, z]) => unit([x, y, z / (1 - E2)])
 
 /**
- * First point where the line p + k*d enters the ellipsoid, nearest the start of
- * increasing k, or null when it misses.
+ * Where the line p + k*d enters the ellipsoid, at the least k, and how deep it cuts. A line
+ * that misses has a negative depth, and gives the point where it passes nearest.
  */
-export function hitEarth(p, d) {
+export function strike(p, d) {
   const q = [p[0], p[1], p[2] / POLAR_RATIO]
   const e = [d[0], d[1], d[2] / POLAR_RATIO]
   const a = dot(e, e), b = dot(q, e), c = dot(q, q) - EARTH_RADIUS ** 2
-  const disc = b * b - a * c
-  return disc < 0 ? null : along(p, d, (-b - Math.sqrt(disc)) / a)
+  const depth = b * b - a * c
+  return { depth, point: along(p, d, (-b - Math.sqrt(Math.max(0, depth))) / a) }
+}
+
+/** The point where the line p + k*d enters the ellipsoid, or null when it misses. */
+export function hitEarth(p, d) {
+  const { depth, point } = strike(p, d)
+  return depth < 0 ? null : point
 }
 
 /**

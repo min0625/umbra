@@ -112,7 +112,7 @@ function showEclipse() {
 function selectEclipse(next, { scroll = false, record = true } = {}) {
   eclipse = next
   peakSite = observer(eclipse.greatest.lat, eclipse.greatest.lon)
-  globe?.set({ path: eclipse.path(160), lat: eclipse.greatest.lat * 0.75, lon: eclipse.greatest.lon, zoom: 1 })
+  globe?.set({ path: eclipse.sweep(), lat: eclipse.greatest.lat * 0.75, lon: eclipse.greatest.lon, zoom: 1 })
   if (record) history.replaceState(null, '', `#${utcDay(eclipse)}`)
   showEclipse()
   showLocal()
