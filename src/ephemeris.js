@@ -2,7 +2,8 @@
 // equinox of date.
 import * as EARTH from './data/earth.js'
 import * as MOON from './data/moon.js'
-import { DAY, J2000 } from './time.js'
+import { chebyshev } from './solve.js'
+import { DAY, J2000, gmst } from './time.js'
 
 const ARCSEC = Math.PI / 180 / 3600
 const AU = 149597870.7
@@ -125,4 +126,48 @@ export function sunAndMoon(jd) {
     sun: toDate(jd, toEquator(sunEcliptic(jd - sunDelay))),
     moon: toDate(jd, toEquator(moonEcliptic(jd - MOON_DELAY))),
   }
+}
+
+/** Angle from the true equinox of date to the Greenwich meridian, in radians. */
+function spin(ut, tt) {
+  const { obliquity, dpsi } = nutation(tt)
+  return gmst(ut, tt) + dpsi * Math.cos(obliquity)
+}
+
+/**
+ * Sun and Moon in axes that turn with the Earth, as a function of UT. It is interpolated
+ * over [a, b], a few hours at most, so that the series are summed only once.
+ * @param {number} offset TT - UT in days
+ */
+export function earthFixed(a, b, offset) {
+  const at = chebyshev((ut) => {
+    const { sun, moon } = sunAndMoon(ut + offset)
+    const angle = spin(ut, ut + offset)
+    return [...rotZ(angle, sun), ...rotZ(angle, moon)]
+  }, a, b, 18)
+  return (ut) => {
+    const v = at(ut)
+    return { sun: v.slice(0, 3), moon: v.slice(3) }
+  }
+}
+
+const CASSINI = 1.54242 * Math.PI / 180 // tilt of the Moon's equator to the ecliptic
+
+/**
+ * The Moon's own axes as unit vectors in the frame of earthFixed(): toward the middle of
+ * the near side, toward 90 degrees east on the Moon, and toward its north pole. They follow
+ * Cassini's laws; the wobble that remains is under 0.05 degrees.
+ */
+export function moonAxes(ut, tt) {
+  const T = (tt - J2000) / 36525
+  const deg = Math.PI / 180
+  const node = (125.0445479 - 1934.1362891 * T) * deg
+  const fromNode = (93.272095 + 483202.0175233 * T) * deg
+  const { obliquity } = nutation(tt)
+  const angle = spin(ut, tt)
+  // From axes along the equator's node on the ecliptic, to the ecliptic, the equator, and
+  // the turning Earth.
+  const place = (v) => rotZ(angle, rotX(-obliquity, rotZ(-node, rotX(CASSINI, v))))
+  const c = Math.cos(fromNode), s = Math.sin(fromNode)
+  return [place([-c, -s, 0]), place([s, -c, 0]), place([0, 0, 1])]
 }

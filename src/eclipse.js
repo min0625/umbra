@@ -1,44 +1,18 @@
 // Finding solar eclipses and describing them for the Earth as a whole.
-import { nutation, rotZ, sunAndMoon } from './ephemeris.js'
+import { earthFixed } from './ephemeris.js'
 import {
   EARTH_RADIUS, POLAR_RATIO, along, cross, dot, hitEarth, norm, placeInShadow, shadow, sub,
   surfaceNormal, toGeodetic, unit,
 } from './geometry.js'
-import { bisect, chebyshev, minimise } from './solve.js'
-import { DAY, J2000, dateFromJd, deltaT, gmst, jdFromDate, jdOfYear } from './time.js'
+import { FIRST_YEAR, LAST_YEAR, search, searchDay, solarSaros } from './lunation.js'
+import { bisect, minimise } from './solve.js'
+import { DAY, dateFromJd, deltaT } from './time.js'
 
-const DEG = Math.PI / 180
 const MINUTE = 1 / 1440
 const WINDOW = 4.5 / 24 // half-width of the interpolated span; the longest eclipses last ~6.2 h
-const LUNATION = 29.530588861
-
-/** Years the engine has been checked over. */
-export const FIRST_YEAR = 1900
-export const LAST_YEAR = 2100
-
-/** Approximate TT of new moon k (k = 0 on 2000 January 6), after Meeus chapter 49. */
-function newMoon(k) {
-  const T = k / 1236.85
-  const M = (2.5534 + 29.1053567 * k) * DEG
-  const Mm = (201.5643 + 385.81693528 * k + 0.0107582 * T * T) * DEG
-  const F = (160.7108 + 390.67050284 * k - 0.0016118 * T * T) * DEG
-  const jd = 2451550.09766 + LUNATION * k + 0.00015437 * T * T -
-    0.4072 * Math.sin(Mm) + 0.17241 * Math.sin(M) + 0.01608 * Math.sin(2 * Mm) +
-    0.01039 * Math.sin(2 * F) + 0.00739 * Math.sin(Mm - M) - 0.00514 * Math.sin(Mm + M)
-  return { jd, nearNode: Math.abs(Math.sin(F)) < 0.37 }
-}
-
-/** Saros series of new moon k, by van Gent's formula. */
-function sarosNumber(k) {
-  const nd = k + 105
-  const ns = 136 + 38 * nd
-  const nx = -61 * nd
-  const nc = Math.floor(nx / 358 + 0.5 - nd / (12 * 358 * 358))
-  return (((ns + nc * 223 - 1) % 223) + 223) % 223 + 1
-}
 
 /** Point of the shadow axis nearest the Earth's centre. */
-const axisFoot = ({ moon, axis }) => along(moon, axis, -dot(moon, axis))
+const axisFoot = ({ body, axis }) => along(body, axis, -dot(body, axis))
 
 /** Radius of the Earth's outline, seen along the axis, in the direction of `foot`. */
 function limbRadius(axis, foot) {
@@ -63,18 +37,10 @@ export class Eclipse {
     const offset = dt / DAY
     const guess = jdTt - offset
 
-    // Sun and Moon in axes that turn with the Earth, as functions of UT.
-    const at = chebyshev((ut) => {
-      const tt = ut + offset
-      const { sun, moon } = sunAndMoon(tt)
-      const { obliquity, dpsi } = nutation(tt)
-      const spin = gmst(ut, tt) + dpsi * Math.cos(obliquity)
-      return [...rotZ(spin, sun), ...rotZ(spin, moon)]
-    }, guess - WINDOW, guess + WINDOW, 18)
-
+    const at = earthFixed(guess - WINDOW, guess + WINDOW, offset)
     this.shadowAt = (jd) => {
-      const v = at(jd)
-      return shadow(v.slice(0, 3), v.slice(3))
+      const { sun, moon } = at(jd)
+      return shadow(sun, moon)
     }
     this.lunation = k
     this.deltaT = dt
@@ -82,7 +48,7 @@ export class Eclipse {
     this.end = guess + WINDOW
     this.jd = minimise((t) => norm(axisFoot(this.shadowAt(t))), this.start + 1 / 24, this.end - 1 / 24)
     this.date = dateFromJd(this.jd)
-    this.saros = sarosNumber(k)
+    this.saros = solarSaros(k)
     this.#classify()
   }
 
@@ -90,7 +56,7 @@ export class Eclipse {
     const shade = this.shadowAt(this.jd)
     const foot = axisFoot(shade)
     const miss = norm(foot)
-    const s = -dot(shade.moon, shade.axis)
+    const s = -dot(shade.body, shade.axis)
     const limb = limbRadius(shade.axis, foot)
     const umbra = shade.umbra(s)
 
@@ -99,7 +65,7 @@ export class Eclipse {
     this.type = null
     if (miss > limb + shade.penumbra(s)) return
 
-    const hit = hitEarth(shade.moon, shade.axis)
+    const hit = hitEarth(shade.body, shade.axis)
     this.central = hit !== null
     // Greatest eclipse falls where the axis comes closest: on it, or on the nearest limb.
     const point = hit ?? hitEarth(along([0, 0, 0], foot, (limb / miss) * (1 - 1e-8)), shade.axis)
@@ -125,7 +91,7 @@ export class Eclipse {
   #axisSpan() {
     const clear = (t) => {
       const shade = this.shadowAt(t)
-      return hitEarth(shade.moon, shade.axis) ? -1 : 1
+      return hitEarth(shade.body, shade.axis) ? -1 : 1
     }
     // Step just inside, so that the axis is certain to meet the ground at both ends.
     const inside = 0.01 / DAY
@@ -135,7 +101,7 @@ export class Eclipse {
   /** Radius of the umbra (negative: antumbra) where its axis meets the ground, or null. */
   umbraOnAxis(jd) {
     const shade = this.shadowAt(jd)
-    const hit = hitEarth(shade.moon, shade.axis)
+    const hit = hitEarth(shade.body, shade.axis)
     return hit && placeInShadow(shade, hit).umbra
   }
 
@@ -144,7 +110,7 @@ export class Eclipse {
     const clear = (t) => {
       const shade = this.shadowAt(t)
       const foot = axisFoot(shade)
-      return norm(foot) - limbRadius(shade.axis, foot) - shade.penumbra(-dot(shade.moon, shade.axis))
+      return norm(foot) - limbRadius(shade.axis, foot) - shade.penumbra(-dot(shade.body, shade.axis))
     }
     const value = [bisect(clear, this.start, this.jd), bisect(clear, this.jd, this.end)]
     Object.defineProperty(this, 'contacts', { value })
@@ -159,7 +125,7 @@ export class Eclipse {
    */
   pathAt(jd) {
     const shade = this.shadowAt(jd)
-    const hit = hitEarth(shade.moon, shade.axis)
+    const hit = hitEarth(shade.body, shade.axis)
     if (!hit) return null
     const step = 5 / DAY
     const before = this.shadowAt(jd - step), after = this.shadowAt(jd + step)
@@ -194,8 +160,8 @@ export class Eclipse {
 
     const umbra = placeInShadow(shade, hit).umbra
     const up = surfaceNormal(hit)
-    const ahead = hitEarth(after.moon, after.axis) ?? hit
-    const behind = hitEarth(before.moon, before.axis) ?? hit
+    const ahead = hitEarth(after.body, after.axis) ?? hit
+    const behind = hitEarth(before.body, before.axis) ?? hit
     const leftward = unit(cross(up, sub(ahead, behind)))
     const sideways = (p) => dot(sub(p, hit), leftward)
     const left = grazed.find((p) => sideways(p) > 0) ?? null
@@ -236,24 +202,7 @@ export class Eclipse {
  * @param {number|Date} from year, or Date
  * @param {number|Date} to year (inclusive), or Date
  */
-export function* eclipses(from = FIRST_YEAR, to = LAST_YEAR) {
-  const a = typeof from === 'number' ? jdOfYear(from) : jdFromDate(from)
-  const b = typeof to === 'number' ? jdOfYear(to + 1) : jdFromDate(to)
-  if (!(a >= jdOfYear(FIRST_YEAR) && b <= jdOfYear(LAST_YEAR + 1))) {
-    throw new RangeError(`dates must lie between ${FIRST_YEAR} and ${LAST_YEAR}`)
-  }
-  for (let k = Math.floor((a - J2000) / LUNATION) - 1; ; k++) {
-    const { jd, nearNode } = newMoon(k)
-    if (jd > b + 1) return
-    if (!nearNode) continue
-    const eclipse = new Eclipse(k, jd)
-    if (eclipse.type && eclipse.jd >= a && eclipse.jd < b) yield eclipse
-  }
-}
+export const eclipses = (from = FIRST_YEAR, to = LAST_YEAR) => search(Eclipse, 0, from, to)
 
 /** The eclipse on a given UT calendar date ('YYYY-MM-DD'), or null. */
-export function eclipseOn(day) {
-  const start = new Date(`${day}T00:00:00Z`)
-  if (Number.isNaN(start.valueOf())) throw new RangeError(`not a date: ${day}`)
-  return eclipses(start, new Date(start.valueOf() + DAY * 1000)).next().value ?? null
-}
+export const eclipseOn = (day) => searchDay(eclipses, day)

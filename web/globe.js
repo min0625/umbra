@@ -193,8 +193,8 @@ export class Globe {
 
     const { right, up, out } = this.#axes()
     const gl = this.#gl, u = this.#uniforms
-    const s = -dot(shade.moon, shade.axis)
-    const foot = along(shade.moon, shade.axis, s).map((x) => x / EARTH_RADIUS)
+    const s = -dot(shade.body, shade.axis)
+    const foot = along(shade.body, shade.axis, s).map((x) => x / EARTH_RADIUS)
     const outer = shade.penumbra(s) / EARTH_RADIUS, inner = shade.umbra(s) / EARTH_RADIUS
     gl.viewport(0, 0, width, height)
     gl.uniform2f(u.size, width, height)

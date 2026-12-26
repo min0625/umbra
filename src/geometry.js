@@ -5,7 +5,7 @@ const FLATTENING = 1 / 298.257223563
 export const POLAR_RATIO = 1 - FLATTENING
 const E2 = FLATTENING * (2 - FLATTENING)
 
-const SUN_RADIUS = 696000
+export const SUN_RADIUS = 696000
 // Lunar radii follow NASA's eclipse predictions: a mean limb for the penumbra, and a
 // smaller one for the umbra because sunlight leaks through valleys on the limb.
 const MOON_RADIUS_PENUMBRA = 0.2725076 * EARTH_RADIUS
@@ -53,30 +53,30 @@ export function hitEarth(p, d) {
 }
 
 /**
- * The Moon's shadow for given Sun and Moon positions.
+ * The shadow a body casts in sunlight: the Moon's, unless other radii are given.
  *
- * `axis` points from the Sun through the Moon. At distance s beyond the Moon the
- * penumbra has radius penumbra(s) and the umbra umbra(s), which turns negative past the
- * umbra's tip, where the eclipse is annular.
+ * `axis` points from the Sun through the body. At distance s beyond the body the penumbra
+ * has radius penumbra(s) and the umbra umbra(s), which turns negative past the umbra's
+ * tip, where the eclipse is annular.
  */
-export function shadow(sun, moon) {
-  const gap = sub(moon, sun)
+export function shadow(sun, body, penumbral = MOON_RADIUS_PENUMBRA, umbral = MOON_RADIUS_UMBRA) {
+  const gap = sub(body, sun)
   const distance = norm(gap)
   const axis = unit(gap)
-  const sinP = (SUN_RADIUS + MOON_RADIUS_PENUMBRA) / distance
-  const sinU = (SUN_RADIUS - MOON_RADIUS_UMBRA) / distance
+  const sinP = (SUN_RADIUS + penumbral) / distance
+  const sinU = (SUN_RADIUS - umbral) / distance
   const cosP = Math.sqrt(1 - sinP * sinP), cosU = Math.sqrt(1 - sinU * sinU)
   return {
-    sun, moon, axis, sinU, cosU,
-    apex: along(moon, axis, MOON_RADIUS_UMBRA / sinU),
-    penumbra: (s) => (MOON_RADIUS_PENUMBRA + s * sinP) / cosP,
-    umbra: (s) => (MOON_RADIUS_UMBRA - s * sinU) / cosU,
+    sun, body, axis, sinU, cosU,
+    apex: along(body, axis, umbral / sinU),
+    penumbra: (s) => (penumbral + s * sinP) / cosP,
+    umbra: (s) => (umbral - s * sinU) / cosU,
   }
 }
 
 /** Where a point sits inside a shadow: offset from the axis and both cone radii there. */
 export function placeInShadow(shade, point) {
-  const rel = sub(point, shade.moon)
+  const rel = sub(point, shade.body)
   const s = dot(rel, shade.axis)
   const offset = along(rel, shade.axis, -s)
   return { offset, miss: norm(offset), penumbra: shade.penumbra(s), umbra: shade.umbra(s) }
