@@ -1,6 +1,4 @@
-import {
-  LAST_YEAR, jdFromDate, localLunarEclipse, lunarEclipses, moonAt,
-} from '../src/index.js'
+import { LAST_YEAR, jdFromDate, localLunarEclipse, lunarEclipses, moonAt } from '../src/index.js'
 import { discOverlap } from '../src/geometry.js'
 import { MOON_RADIUS } from '../src/lunar.js'
 import { luminance } from '../src/moonlight.js'

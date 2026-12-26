@@ -31,5 +31,13 @@ web/land.js
   Simplified from Natural Earth 1:50m land polygons (public domain, naturalearthdata.com),
   as distributed in the "world-atlas" package 2.0.2.
 
+web/moon.jpg
+  Cropped from the colour map of the CGI Moon Kit by NASA's Scientific Visualization Studio
+  (https://science.nasa.gov/svs/cgi-moon-kit/), made from Lunar Reconnaissance Orbiter Camera
+  data. Credit: NASA/GSFC/Arizona State University.
+
 test/fixtures/nasa-catalog.tsv
   Eclipse Predictions by Fred Espenak (NASA's GSFC)
+
+test/fixtures/nasa-lunar-catalog.tsv
+  Eclipse Predictions by Fred Espenak and Jean Meeus (NASA's GSFC)

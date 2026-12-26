@@ -115,6 +115,7 @@ export function paintMoon(c, { x, y, r }, sky, face, light) {
   c.drawImage(disc, x - r, y - r, 2 * r, 2 * r)
 }
 
+let typical = null
 /**
  * A small plain Moon in its shadow, for an <svg> whose unit is the Moon's radius. All of
  * them share one typical shadow, stretched to fit.
@@ -131,4 +132,3 @@ export function moonIcon({ shadow }, id) {
   return `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${shadow.x.toFixed(3)}" cy="${(-shadow.y).toFixed(3)}" r="${reach.toFixed(3)}">${colors}</radialGradient>
     <circle r="1" fill="url(#${id})"/>`
 }
-let typical = null
