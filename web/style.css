@@ -47,7 +47,9 @@ button:disabled { opacity: .4; cursor: default; }
   padding-top: clamp(16px, 2.4vw, 36px);
 }
 header { grid-area: head; display: grid; gap: 10px; }
-.brand { color: var(--mist); }
+.brand { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; color: var(--mist); }
+.brand a { display: inline-flex; align-items: center; min-height: 44px; color: var(--pearl); text-underline-offset: 4px; }
+.brand a:hover { color: #ff8da1; }
 #lede { color: var(--mist); max-width: 36em; }
 .chooser { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 8px; margin-top: 4px; }
 .chooser button { font-size: 24px; line-height: 1; }
