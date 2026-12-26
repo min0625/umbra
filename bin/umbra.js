@@ -187,9 +187,10 @@ function showMoon([date, lat, lon], { tz }) {
     console.log(`Not visible from ${place(site)}.`)
     return
   }
-  const [rise, set] = local.seen
-  const whole = rise - times.p1 < 1e-6 && times.p4 - set < 1e-6
-  console.log(`From ${place(site)}: ${local.type}, ${whole ? 'with the Moon up throughout' : `with the Moon up from ${time(rise)} to ${time(set)}`}\n`)
+  const [[rise, set]] = local.seen
+  const whole = rise === times.p1 && set === times.p4
+  const spans = local.seen.map(([a, b]) => `from ${time(a)} to ${time(b)}`).join(' and ')
+  console.log(`From ${place(site)}: ${local.type}, with the Moon up ${whole ? 'throughout' : spans}\n`)
   table([`event (${tz})`, '', 'altitude', 'azimuth'], names.map(([k, name]) =>
     [name, time(times[k]), height(local[k].altitude), `${local[k].azimuth.toFixed(1)}°`]))
 }

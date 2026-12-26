@@ -99,11 +99,22 @@ test('an eclipse in progress at moonrise is judged by what can be seen', () => {
   assert.equal(local.type, 'total')
   assert.ok(local.max.altitude < 0)
   near(local.best.altitude, -0.833, 0.01, 'altitude at moonrise')
-  near(local.seen[0], local.best.jd, 1e-7, 'it is seen from moonrise')
-  assert.equal(local.seen[1], eclipse.contacts.p4)
+  assert.deepEqual(local.seen, [[local.best.jd, eclipse.contacts.p4]])
   // Taipei sees all of that one, and none of an eclipse in the middle of its day.
-  assert.deepEqual(localLunarEclipse(eclipse, observer(25.048, 121.532)).seen, [eclipse.contacts.p1, eclipse.contacts.p4])
+  assert.deepEqual(localLunarEclipse(eclipse, observer(25.048, 121.532)).seen, [[eclipse.contacts.p1, eclipse.contacts.p4]])
   assert.equal(localLunarEclipse(lunarEclipseOn('2029-06-26'), observer(25.048, 121.532)), null)
+})
+
+test('the Moon may set and rise again during one eclipse', () => {
+  // In the far south in winter the Moon is down for a few hours only, around the maximum.
+  const eclipse = lunarEclipseOn('2029-06-26')
+  const { p1, u1, u4, p4 } = eclipse.contacts
+  const local = localLunarEclipse(eclipse, observer(-62.7, 127.7))
+  assert.equal(local.seen.length, 2)
+  const [[a, set], [rise, d]] = local.seen
+  assert.deepEqual([a, d], [p1, p4])
+  assert.ok(set < u1 && rise > u4, 'it is down for the whole of the umbral phase')
+  assert.equal(local.type, 'penumbral')
 })
 
 test('dates of lunar eclipses are validated', () => {

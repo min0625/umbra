@@ -44,19 +44,6 @@ export function skyAt(eclipse, site, jd) {
 }
 
 /**
- * The instant closest to `peak`, from a to b, at which something is above the horizon;
- * null if it never is.
- */
-export function nearestUp(altitude, a, b, peak) {
-  if (altitude(peak) > HORIZON) return peak
-  const n = 48
-  const up = Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n).filter((jd) => altitude(jd) > HORIZON)
-  if (!up.length) return null
-  const near = up.reduce((x, y) => (Math.abs(y - peak) < Math.abs(x - peak) ? y : x))
-  return bisect((jd) => altitude(jd) - HORIZON, Math.min(near, peak), Math.max(near, peak))
-}
-
-/**
  * Local circumstances, or null when no part of the eclipse can be seen from the site.
  *
  * c1..c4 are the contacts (c2 and c3 only inside the central path) and `max` the instant
@@ -80,9 +67,16 @@ export function localEclipse(eclipse, site) {
   const c4 = bisect(depth, peak, eclipse.end)
   const up = (jd) => sky(jd).altitude > HORIZON
 
-  // When the peak is out of sight, the deepest visible moment is a sunrise or sunset.
-  const best = nearestUp((jd) => sky(jd).altitude, c1, c4, peak)
-  if (best === null) return null
+  let best = peak
+  if (!up(peak)) {
+    // Deepest visible moment is a sunrise or sunset: find the lit sample nearest the peak.
+    const n = 48
+    const lit = Array.from({ length: n + 1 }, (_, i) => c1 + ((c4 - c1) * i) / n).filter(up)
+    if (!lit.length) return null
+    const near = lit.reduce((a, b) => (Math.abs(b - peak) < Math.abs(a - peak) ? b : a))
+    const altitude = (jd) => sky(jd).altitude - HORIZON
+    best = near < peak ? bisect(altitude, near, peak) : bisect(altitude, peak, near)
+  }
 
   const max = sky(peak)
   const result = { eclipse, site, type: 'partial', c1: sky(c1), max, c4: sky(c4), best: sky(best), duration: 0 }

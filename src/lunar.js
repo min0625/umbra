@@ -2,7 +2,7 @@
 import { earthFixed, moonAxes } from './ephemeris.js'
 import { EARTH_RADIUS, cross, dot, placeInShadow, shadow, sub, unit } from './geometry.js'
 import { FIRST_YEAR, LAST_YEAR, lunarSaros, search, searchDay } from './lunation.js'
-import { nearestUp } from './local.js'
+import { HORIZON } from './local.js'
 import { bisect, minimise } from './solve.js'
 import { DAY, dateFromJd, deltaT } from './time.js'
 
@@ -154,24 +154,50 @@ export function moonAt(eclipse, site, jd) {
 }
 
 /**
+ * The spans of time between two instants with the Moon above the horizon. There can be
+ * two, near the poles, where it may dip out of sight and come back within hours.
+ */
+function moonUp(eclipse, site, from, to) {
+  const above = (jd) =>
+    Math.asin(dot(unit(sub(eclipse.shadowAt(jd).moon, site.position)), site.up)) / DEG - HORIZON
+  const steps = 48
+  const spans = []
+  let rise = above(from) > 0 ? from : null
+  let last = from
+  for (let i = 1; i <= steps; i++) {
+    const jd = i < steps ? from + ((to - from) * i) / steps : to
+    const up = above(jd) > 0
+    if (up && rise === null) rise = bisect(above, last, jd)
+    if (!up && rise !== null) {
+      spans.push([rise, bisect(above, last, jd)])
+      rise = null
+    }
+    last = jd
+  }
+  if (rise !== null) spans.push([rise, to])
+  return spans
+}
+
+/**
  * Local circumstances, or null when the Moon is down throughout.
  *
  * `max` and the contacts the eclipse has (p1, u1, u2, u3, u4, p4) are moonAt() records and
- * may lie below the horizon. `best` is the deepest eclipse with the Moon up, `type` the
- * deepest phase that can be seen, and `seen` the first and last instants of the eclipse
- * with the Moon up.
+ * may lie below the horizon. `best` is the deepest eclipse with the Moon up, and `type`
+ * the deepest phase that can be seen. `seen` lists the spans [from, to] of the eclipse with
+ * the Moon up: one, or rarely two.
  */
 export function localLunarEclipse(eclipse, site) {
   const { p1, p4 } = eclipse.contacts
-  const altitude = (jd) => Math.asin(dot(unit(sub(eclipse.shadowAt(jd).moon, site.position)), site.up)) / DEG
-  const nearest = (jd) => nearestUp(altitude, p1, p4, jd)
-  const peak = nearest(eclipse.jd)
-  if (peak === null) return null
-  const best = moonAt(eclipse, site, peak)
+  const seen = moonUp(eclipse, site, p1, p4)
+  if (!seen.length) return null
+  // When the peak is out of sight, the deepest visible moment is a moonrise or moonset.
+  const peak = eclipse.jd
+  const away = (jd) => Math.abs(jd - peak)
+  const best = moonAt(eclipse, site, seen.some(([a, b]) => a <= peak && peak <= b) ? peak
+    : seen.flat().reduce((a, b) => (away(b) < away(a) ? b : a)))
   if (best.phase === 'none') return null
   const contacts = Object.entries(eclipse.contacts).map(([name, jd]) => [name, moonAt(eclipse, site, jd)])
   return {
-    eclipse, site, type: best.phase, ...Object.fromEntries(contacts),
-    max: moonAt(eclipse, site, eclipse.jd), best, seen: [nearest(p1), nearest(p4)],
+    eclipse, site, type: best.phase, ...Object.fromEntries(contacts), max: moonAt(eclipse, site, peak), best, seen,
   }
 }
