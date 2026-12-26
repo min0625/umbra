@@ -1,3 +1,5 @@
-export { Eclipse, FIRST_YEAR, LAST_YEAR, eclipseOn, eclipses } from './eclipse.js'
+export { Eclipse, eclipseOn, eclipses } from './eclipse.js'
 export { localEclipse, observer, skyAt, visibleFrom } from './local.js'
+export { LunarEclipse, localLunarEclipse, lunarEclipseOn, lunarEclipses, moonAt } from './lunar.js'
+export { FIRST_YEAR, LAST_YEAR } from './lunation.js'
 export { dateFromJd, jdFromDate } from './time.js'

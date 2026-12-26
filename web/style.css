@@ -112,8 +112,25 @@ figcaption span { color: var(--mist); }
 .method div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px 40px; color: var(--mist); }
 .safety { border-top: 1px solid var(--line); padding-top: 20px; }
 
+.lunar { --flare: #f0965f; }
+.lunar #play:hover { background: #ffb083; }
+.lunar .brand a:hover, .lunar #visible .rare { color: #ffb083; }
+.brand span { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.lunar .stage { grid-template: "earth head" auto "earth local" auto "where local" 1fr / minmax(0, 1.25fr) minmax(0, 1fr); }
+.lunar #contacts { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
+.lunar #visible svg g { mix-blend-mode: screen; }
+.shadow { position: relative; }
+.zoom.low { top: auto; bottom: 0; }
+.shadow canvas { display: block; width: 100%; aspect-ratio: 1.3; }
+#sky { display: block; width: 100%; aspect-ratio: 1.9; border-radius: 12px; }
+#marks u { position: absolute; top: 19px; bottom: 19px; border-radius: 3px; background: var(--flare); opacity: .5; }
+.where { grid-area: where; }
+.where figcaption { color: var(--mist); }
+#map { display: block; width: 100%; aspect-ratio: 2; border-radius: 12px; cursor: crosshair; }
+
 @media (max-width: 860px) {
   .stage { grid-template: "head" auto "earth" auto "local" auto / minmax(0, 1fr); }
+  .lunar .stage { grid-template: "head" auto "earth" auto "local" auto "where" auto / minmax(0, 1fr); }
   .globe { max-height: 62vh; }
 }
 @media (max-width: 480px) {

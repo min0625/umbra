@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>月食地影</title>
+<meta name="claude:search" content="Every lunar eclipse from 1900 to 2100, in Traditional Chinese. Watch the Moon cross the Earth's shadow with its copper colour computed from atmospheric refraction, see which parts of the world have a view, and choose a city to get contact times and how the Moon looks from there. Also known as a lunar eclipse simulator, blood moon calculator or lunar eclipse map.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700&display=swap">
+<link rel="stylesheet" href="web/style.css">
+</head>
+<body class="lunar">
+<main>
+  <section class="stage" aria-label="月球與地影">
+    <header>
+      <p class="brand">月食地影 <span><a href="index.html">日食</a> <a href="https://github.com/min0625/umbra">在 GitHub 看原始碼</a></span></p>
+      <h1 id="title">正在計算下一次月全食…</h1>
+      <p id="lede"></p>
+      <div class="chooser">
+        <button id="previous" type="button" aria-label="上一次月食">‹</button>
+        <label><span class="hidden">選擇月食</span><select id="eclipse" disabled><option>正在計算 1900–2100 年的月食…</option></select></label>
+        <button id="next" type="button" aria-label="下一次月食">›</button>
+      </div>
+    </header>
+
+    <div class="earth">
+      <div class="shadow">
+        <canvas id="shadow" role="img" aria-label="月球穿過地球影子的示意圖，北方朝上"></canvas>
+        <div class="zoom" id="zoom">
+          <button id="in" type="button" aria-label="放大">+</button>
+          <button id="out" type="button" aria-label="縮小">−</button>
+        </div>
+      </div>
+      <div class="transport">
+        <button id="play" type="button" aria-label="播放"><svg viewBox="0 0 20 20" aria-hidden="true"><path id="icon" d="M5 3l12 7-12 7z"/></svg></button>
+        <div class="track">
+          <div id="marks" aria-hidden="true"></div>
+          <input id="time" type="range" min="0" max="1000" step="1" value="500" aria-label="時刻">
+        </div>
+        <output id="clock" for="time"></output>
+      </div>
+      <p id="center"></p>
+    </div>
+
+    <figure class="where">
+      <canvas id="map" role="img" aria-label="世界地圖，亮的地方看得到這次月食"></canvas>
+      <figcaption>越亮的地方看得到越多，最暗的地方當時是白天。月亮在橙點的正上方，在橙線上正要升起或落下。點地圖可以選地點。</figcaption>
+    </figure>
+
+    <div class="local">
+      <div class="place">
+        <label for="site">觀測地點</label>
+        <select id="site"></select>
+      </div>
+      <figure>
+        <canvas id="sky" role="img" aria-label="從觀測地點看到的月亮"></canvas>
+        <figcaption><strong id="site-name"></strong><span id="site-now"></span></figcaption>
+      </figure>
+      <p id="verdict"></p>
+      <ol id="contacts"></ol>
+    </div>
+  </section>
+
+  <section class="list" aria-labelledby="heading">
+    <h2 id="heading"></h2>
+    <p id="summary"></p>
+    <div class="filters">
+      <label><input id="central" type="checkbox"> 只看全食</label>
+      <label><input id="faint" type="checkbox"> 包含半影月食</label>
+      <label><input id="past" type="checkbox"> 包含過去的月食</label>
+    </div>
+    <ul id="visible"></ul>
+  </section>
+
+  <section class="method">
+    <h2>紅色也是算出來的</h2>
+    <div>
+      <p>地球擋住陽光，月球走進影子裡卻不會全黑，因為大氣把一部分陽光折進了影子。這些光貼著地面穿過很長一段空氣，藍光幾乎散射光了，剩下銅紅色；從平流層經過的光被臭氧吸走橙紅色，所以影子邊緣反而偏藍。</p>
+      <p>這裡逐層計算標準大氣的折射、散射與臭氧吸收，再對整個太陽圓面加總，得到影子裡每一處的顏色。程式沒有設定影子該多大，算出來的本影邊緣卻和歷來觀測歸納的「比地球大 1%」只差幾公里。</p>
+      <p>實際的明暗每次都不同，要看當時地球邊緣的雲和火山灰，可能差上好幾倍。各接觸時刻則很可靠：和 NASA 目錄中 1901 到 2100 年的 457 次月食比對，種類全部相同，食甚時刻差 4 秒以內。月面底圖來自 NASA 的月球勘測軌道衛星。</p>
+    </div>
+    <p class="safety"><strong>看月食很安全。</strong>月亮只會比平常更暗，用肉眼、雙筒望遠鏡或天文望遠鏡看都不必加濾鏡。</p>
+  </section>
+</main>
+<script type="module" src="web/lunar.js"></script>
+</body>
+</html>

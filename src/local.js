@@ -3,7 +3,8 @@ import { cross, discOverlap, dot, fromGeodetic, placeInShadow, sub, surfaceNorma
 import { bisect, minimise } from './solve.js'
 
 const DEG = Math.PI / 180
-const HORIZON = -0.833 // altitude of the Sun's centre at sunrise and sunset, with refraction
+/** Altitude of the centre of the Sun or Moon as it rises or sets, with refraction. */
+export const HORIZON = -0.833
 
 /** A place on Earth that eclipses can be observed from. Degrees, and metres of height. */
 export function observer(lat, lon, height = 0) {

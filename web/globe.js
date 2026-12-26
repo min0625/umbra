@@ -81,13 +81,13 @@ function compile(gl, type, source) {
   return shader
 }
 
-/** Land in white on black, as an equirectangular image. */
-function landImage(width) {
+/** Land in white, on black or on nothing, as an equirectangular image. */
+export function landImage(width, background = true) {
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = width / 2
   const c = canvas.getContext('2d')
-  c.fillRect(0, 0, canvas.width, canvas.height)
+  if (background) c.fillRect(0, 0, canvas.width, canvas.height)
   c.fillStyle = '#fff'
   c.beginPath()
   const k = width / 36000
@@ -193,8 +193,8 @@ export class Globe {
 
     const { right, up, out } = this.#axes()
     const gl = this.#gl, u = this.#uniforms
-    const s = -dot(shade.moon, shade.axis)
-    const foot = along(shade.moon, shade.axis, s).map((x) => x / EARTH_RADIUS)
+    const s = -dot(shade.body, shade.axis)
+    const foot = along(shade.body, shade.axis, s).map((x) => x / EARTH_RADIUS)
     const outer = shade.penumbra(s) / EARTH_RADIUS, inner = shade.umbra(s) / EARTH_RADIUS
     gl.viewport(0, 0, width, height)
     gl.uniform2f(u.size, width, height)

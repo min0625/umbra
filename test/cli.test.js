@@ -26,9 +26,25 @@ test("answers when totality next reaches a place", () => {
   assert.match(umbra('at', '25.05', '121.53', '--from', '2026', '--type', 'total').stdout, /^No total eclipse/)
 })
 
+test('answers the same questions about the Moon', () => {
+  const list = umbra('list', '2026', '2027', '--moon')
+  assert.equal(list.status, 0)
+  assert.equal(list.stdout.trim().split('\n').length, 6)
+  assert.match(list.stdout, /\n2026-03-03 11:33:\d\d {2}total +133 +1\.15\d\d .*207m\d\ds +58m\d\ds\n/)
+
+  const show = umbra('show', '2026-03-03', '25.048', '121.532', '--moon', '--tz', 'Asia/Taipei').stdout
+  assert.match(show, /From 25\.05N 121\.53E: total, with the Moon up from 2026-03-03 17:49:\d\d to 2026-03-03 22:23:\d\d/)
+  assert.match(show, /penumbral begins +2026-03-03 16:44:\d\d +below horizon/)
+  assert.match(show, /total begins +2026-03-03 19:04:\d\d +15\.\d° +90\.\d°/)
+
+  assert.match(umbra('at', '25.05', '121.53', '--from', '2027', '--type', 'total', '--moon').stdout, /^.*\n2028-12-31 16:52:\d\d {2}total /)
+  assert.match(umbra('show', '2026-03-03').stderr, /but a lunar one: add --moon/)
+})
+
 test('explains bad input without a stack trace', () => {
   for (const args of [['bogus'], ['show'], ['show', 'soon'], ['show', '2024-04-09'], ['at', '95', '0'], ['at', '1'],
-    ['list', '1500'], ['list', '--type', 'lunar'], ['list', '--tz', 'Mars/Base'], ['list', '--nope']]) {
+    ['list', '1500'], ['list', '--type', 'lunar'], ['list', '--tz', 'Mars/Base'], ['list', '--nope'],
+    ['show', '2026-08-12', '--moon'], ['list', '--type', 'annular', '--moon']]) {
     const { stderr, status } = umbra(...args)
     assert.equal(status, 2, args.join(' '))
     assert.match(stderr, /^umbra: .+\nTry "umbra --help"\.\n$/, args.join(' '))
