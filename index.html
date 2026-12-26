@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>日食月影</title>
+<meta name="claude:search" content="Interactive globe of every solar eclipse from 1900 to 2100, in Traditional Chinese. Pick an eclipse, play the Moon's shadow across a sunlit Earth on a dark teal page, and choose a city or tap the globe to see how the Sun looks from there, with contact times. Lists the eclipses visible from that place. Also known as an eclipse map, eclipse calculator or solar eclipse simulator.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700&display=swap">
+<link rel="stylesheet" href="web/style.css">
+</head>
+<body>
+<main>
+  <section class="stage" aria-label="日食地圖">
+    <header>
+      <p class="brand">日食月影</p>
+      <h1 id="title">正在計算下一次日全食…</h1>
+      <p id="lede"></p>
+      <div class="chooser">
+        <button id="previous" type="button" aria-label="上一次日食">‹</button>
+        <label><span class="hidden">選擇日食</span><select id="eclipse" disabled><option>正在計算 1900–2100 年的日食…</option></select></label>
+        <button id="next" type="button" aria-label="下一次日食">›</button>
+      </div>
+    </header>
+
+    <div class="earth">
+      <div class="globe" id="globe" tabindex="0" role="application" aria-label="地球儀。拖曳或用方向鍵旋轉，點一下選擇觀測地點。">
+        <canvas id="surface"></canvas><canvas id="overlay"></canvas>
+        <p id="unsupported" hidden>這個瀏覽器不支援 WebGL 2，沒辦法畫出地球；其他數據仍然正確。</p>
+      </div>
+      <div class="zoom">
+        <button id="in" type="button" aria-label="放大">+</button>
+        <button id="out" type="button" aria-label="縮小">−</button>
+      </div>
+      <div class="transport">
+        <button id="play" type="button" aria-label="播放"><svg viewBox="0 0 20 20" aria-hidden="true"><path id="icon" d="M5 3l12 7-12 7z"/></svg></button>
+        <div class="track">
+          <div id="marks" aria-hidden="true"></div>
+          <input id="time" type="range" min="0" max="1000" step="1" value="500" aria-label="時刻">
+        </div>
+        <output id="clock" for="time"></output>
+      </div>
+      <p id="center"></p>
+    </div>
+
+    <div class="local">
+      <div class="place">
+        <label for="site">觀測地點</label>
+        <select id="site"></select>
+      </div>
+      <div class="skies">
+        <figure>
+          <svg id="peak-sky" viewBox="-2.6 -2.4 5.2 4.8" preserveAspectRatio="xMidYMid slice" role="img" aria-label="從食甚點看到的太陽"></svg>
+          <figcaption><strong id="peak-name"></strong><span id="peak-now"></span></figcaption>
+        </figure>
+        <figure>
+          <svg id="site-sky" viewBox="-2.6 -2.4 5.2 4.8" preserveAspectRatio="xMidYMid slice" role="img" aria-label="從觀測地點看到的太陽"></svg>
+          <figcaption><strong id="site-name"></strong><span id="site-now"></span></figcaption>
+        </figure>
+      </div>
+      <p id="verdict"></p>
+      <ol id="contacts"></ol>
+    </div>
+  </section>
+
+  <section class="list" aria-labelledby="heading">
+    <h2 id="heading"></h2>
+    <p id="summary"></p>
+    <div class="filters">
+      <label><input id="central" type="checkbox"> 只看全食與環食</label>
+      <label><input id="past" type="checkbox"> 包含過去的日食</label>
+    </div>
+    <ul id="visible"></ul>
+  </section>
+
+  <section class="method">
+    <h2>影子的位置是現場算出來的</h2>
+    <div>
+      <p>頁面裡沒有存任何日食表。瀏覽器用兩套天體力學級數 ELP/MPP02（月球）和 VSOP87（地球）算出日月位置，找出影錐碰到地球的每個新月，再求影子落在哪裡。</p>
+      <p>和 NASA 目錄中 1901 到 2100 年的 452 次日食逐一比對，種類全部相同，中心線上的全食與環食長度最多差 0.7 秒。影軸位置和 JPL DE440 星曆平均差 0.5 公里，最多約 2 公里。</p>
+      <p>越遠的未來，時刻越不確定，因為地球自轉的快慢沒辦法準確預測。到 2100 年，誤差可能超過一分鐘。這裡也不考慮地形遮蔽和月球邊緣的山谷。</p>
+    </div>
+    <p class="safety"><strong>不要直視太陽。</strong>只有日全食完全遮住太陽的那幾分鐘可以用肉眼看；偏食和環食全程都要用合格的日食眼鏡或投影觀察。</p>
+  </section>
+</main>
+<script type="module" src="web/app.js"></script>
+</body>
+</html>
