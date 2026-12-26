@@ -70,6 +70,12 @@ function format(jd, tz, options) {
 }
 export const time = (jd, tz) => format(jd, tz, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 export const longDate = (jd, tz) => format(jd, tz, { year: 'numeric', month: 'long', day: 'numeric' })
+/** YYYY-MM-DD in a time zone. */
+export function localDay(jd, tz) {
+  const key = `day ${tz}`
+  if (!formats.has(key)) formats.set(key, new Intl.DateTimeFormat('sv-SE', { timeZone: tz }))
+  return formats.get(key).format(dateFromJd(jd))
+}
 export const utcDay = (eclipse) => eclipse.date.toISOString().slice(0, 10)
 export const duration = (seconds) => {
   const s = Math.round(seconds)
@@ -119,7 +125,8 @@ export async function buildCatalog(find, current) {
   return list
 }
 
-export function fillEclipses(catalog, names) {
+/** @param {function} day the date to list an eclipse under; its value is always the UTC day */
+export function fillEclipses(catalog, names, day = utcDay) {
   const decades = new Map()
   for (const e of catalog) {
     const decade = Math.floor(e.date.getUTCFullYear() / 10)
@@ -127,7 +134,7 @@ export function fillEclipses(catalog, names) {
     decades.get(decade).push(e)
   }
   $('eclipse').innerHTML = [...decades].map(([decade, list]) =>
-    `<optgroup label="${decade}0 年代">${list.map((e) => `<option value="${utcDay(e)}">${utcDay(e)}　${names[e.type]}</option>`).join('')}</optgroup>`).join('')
+    `<optgroup label="${decade}0 年代">${list.map((e) => `<option value="${utcDay(e)}">${day(e)}　${names[e.type]}</option>`).join('')}</optgroup>`).join('')
   $('eclipse').disabled = false
 }
 

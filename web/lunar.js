@@ -6,7 +6,7 @@ import { WorldMap } from './map.js'
 import { loadMap, moonFace, moonIcon, paintMoon, shadowLight } from './moon.js'
 import {
   $, buildCatalog, calm, chooseSite, compass, createClock, customSite, duration, fillEclipses,
-  fillSites, firstEclipse, longDate, percent, pickedCity, savedSite, time, utcDay,
+  fillSites, firstEclipse, localDay, longDate, percent, pickedCity, savedSite, time, utcDay,
 } from './shared.js'
 import { skyColor } from './sky.js'
 
@@ -27,6 +27,9 @@ const clock = createClock(() => [eclipse.contacts.p1, eclipse.contacts.p4], show
 const map = new WorldMap($('map'))
 
 // ---- Wording ----------------------------------------------------------------------
+
+/** The date where the observer is: the whole world watches at once, but not on one date. */
+const day = (e) => localDay(e.jd, site.tz)
 
 /** A length of time in days, to the minute. */
 const length = (days) => {
@@ -173,7 +176,7 @@ function showLocal() {
   const { p1, u1, u2, u3, u4, p4 } = eclipse.contacts
   const at = (t) => ((t - p1) / (p4 - p1)) * 100
   const bar = (tag, a, b) => `<${tag} style="left:${at(a)}%;width:${at(b) - at(a)}%"></${tag}>`
-  $('marks').innerHTML = (u1 ? bar('u', u1, u4) : '') + (u2 ? bar('i', u2, u3) : '') + (local ? bar('b', ...local.seen) : '')
+  $('marks').innerHTML = (u1 ? bar('u', u1, u4) : '') + (u2 ? bar('i', u2, u3) : '') + (local ? local.seen.map((span) => bar('b', ...span)).join('') : '')
 
   const contacts = Object.entries(CONTACTS).filter(([k]) => k === 'max' || eclipse.contacts[k])
     .map(([k, name]) => [name, moonAt(eclipse, site, k === 'max' ? eclipse.jd : eclipse.contacts[k])])
@@ -189,10 +192,12 @@ function verdict() {
   if (!local) return `${site.name}看不到這次月食，當時月亮在地平線下。`
   const { p1, p4 } = eclipse.contacts
   const minute = 1 / 1440
-  const [rise, set] = local.seen
-  const story = [`${longDate(local.best.jd, site.tz)}在${site.name}看得到${SEEN[local.type]}`]
-  if (rise > p1 + minute) story.push(`月亮 ${time(rise, site.tz).slice(0, 5)} 升起時已經${phaseOf(moonAt(eclipse, site, rise))}`)
-  if (set < p4 - minute) story.push(`${time(set, site.tz).slice(0, 5)} 落下時還${phaseOf(moonAt(eclipse, site, set))}`)
+  const story = [`${site.name}看得到${SEEN[local.type]}`]
+  const at = (jd) => time(jd, site.tz).slice(0, 5)
+  for (const [rise, set] of local.seen) {
+    if (rise > p1 + minute) story.push(`月亮 ${at(rise)} 升起時已經${phaseOf(moonAt(eclipse, site, rise))}`)
+    if (set < p4 - minute) story.push(`月亮 ${at(set)} 落下時還${phaseOf(moonAt(eclipse, site, set))}`)
+  }
   if (story.length === 1) story.push('從頭到尾月亮都在天上')
   return `${story.join('，')}。`
 }
@@ -200,7 +205,7 @@ function verdict() {
 function showEclipse() {
   const e = eclipse
   const { p1, u1, u2, u3, u4, p4 } = e.contacts
-  $('title').innerHTML = `<span>${longDate(e.jd, 'UTC')}</span> <span>${TYPE[e.type]}</span>`
+  $('title').innerHTML = `<span>${longDate(e.jd, site.tz)}</span> <span>${TYPE[e.type]}</span>`
   const facts = u2 ? [`全食長 ${length(u3 - u2)}`, `從初虧到復圓共 ${length(u4 - u1)}`]
     : u1 ? [`最深時有 ${percent(covered(moonAt(e, null, e.jd)))} 的月面進入本影`, `從初虧到復圓共 ${length(u4 - u1)}`]
       : [`月球在半影裡待 ${length(p4 - p1)}，沒有碰到本影`, e.penumbralMagnitude > 0.7 ? '只看得出一側稍微變暗' : '肉眼幾乎看不出變化']
@@ -230,6 +235,8 @@ function selectEclipse(next, { scroll = false, record = true } = {}) {
 function selectSite(next) {
   site = next
   chooseSite(site)
+  if (catalog.length) fillEclipses(catalog, TYPE, day)
+  showEclipse()
   showLocal()
   showInstant(clock.jd)
   showVisible()
@@ -243,13 +250,13 @@ function showVisible() {
   const seen = catalog.map((e) => localLunarEclipse(e, site)).filter(Boolean)
   const coming = seen.filter((l) => l.p4.jd >= today)
   const total = coming.find((l) => l.type === 'total')
-  const day = (l) => longDate(l.best.jd, site.tz)
-  $('heading').innerHTML = total ? `<span>${site.name}下一次看到月全食，</span><span>是 ${day(total)}</span>`
+  const date = (l) => longDate(l.best.jd, site.tz)
+  $('heading').innerHTML = total ? `<span>${site.name}下一次看到月全食，</span><span>是 ${date(total)}</span>`
     : `<span>到 ${LAST_YEAR} 年為止，</span><span>${site.name}都看不到月全食</span>`
   const next = coming.find((l) => l.type !== 'penumbral')
   const totals = coming.filter((l) => l.type === 'total').length
   $('summary').textContent = [
-    next && next !== total && `在那之前，${day(next)}有一次月偏食，最多 ${percent(covered(next.best))} 的月面進入本影。`,
+    next && next !== total && `在那之前，${date(next)}有一次月偏食，最多 ${percent(covered(next.best))} 的月面進入本影。`,
     total && `到 ${LAST_YEAR} 年為止，這裡還看得到 ${totals} 次月全食。`,
   ].filter(Boolean).join('')
 
@@ -310,6 +317,6 @@ loadMap().then((loaded) => {
   showInstant(clock.jd)
 }, console.error) // a plain Moon will do
 catalog = await buildCatalog(lunarEclipses, eclipse)
-fillEclipses(catalog, TYPE)
+fillEclipses(catalog, TYPE, day)
 showEclipse()
 showVisible()
