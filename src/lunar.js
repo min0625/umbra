@@ -117,11 +117,11 @@ export const lunarEclipseOn = (day) => searchDay(lunarEclipses, day)
  * `shadow` holds the offset x, y of the shadow's centre from the Moon's, and the radii of
  * the umbra and penumbra. `tilt` is how far clockwise the Moon's north pole leans from
  * straight up, and `libration` the {lat, lon} on the Moon that faces the observer, all in
- * degrees.
+ * degrees. A site adds the altitude and azimuth of the Moon, and the altitude of the Sun.
  */
 export function moonAt(eclipse, site, jd) {
   const { position, up } = site ?? EARTH
-  const { moon, offset, umbra, penumbra } = eclipse.shadowAt(jd)
+  const { sun, moon, offset, umbra, penumbra } = eclipse.shadowAt(jd)
   const toMoon = unit(sub(moon, position))
   const right = unit(cross(toMoon, up))
   const above = cross(right, toMoon)
@@ -145,7 +145,12 @@ export function moonAt(eclipse, site, jd) {
   const eastward = unit([-position[1], position[0], 0])
   const north = cross(up, eastward)
   const azimuth = Math.atan2(dot(toMoon, eastward), dot(toMoon, north)) / DEG
-  return { ...sky, altitude: Math.asin(dot(toMoon, up)) / DEG, azimuth: (azimuth + 360) % 360 }
+  return {
+    ...sky,
+    altitude: Math.asin(dot(toMoon, up)) / DEG,
+    azimuth: (azimuth + 360) % 360,
+    sunAltitude: Math.asin(dot(unit(sub(sun, position)), up)) / DEG,
+  }
 }
 
 /**

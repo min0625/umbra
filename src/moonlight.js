@@ -15,10 +15,43 @@ const TOP = 90 // km; above this, air makes no difference
 const REFRACTIVITY = 2.77e-4 // n - 1 of air at sea level
 const AIR_COLUMN = 8.43 // km of sea-level air in a vertical column
 
-// Representative red, green and blue: optical depths of a vertical column of air by
-// Rayleigh scattering, and of 300 Dobson units of ozone, at 610, 550 and 465 nm.
-const AIR = [0.0639, 0.0973, 0.1941]
-const OZONE = [0.0371, 0.0274, 0.0028]
+// Optical depth of a vertical column at wavelengths in nm: of air by Rayleigh scattering
+// (Hansen & Travis 1974), and of 300 Dobson units of ozone by its Chappuis band.
+const airDepth = (nm) => {
+  const w = (nm / 1000) ** -2
+  return 0.008569 * w * w * (1 + 0.0113 * w + 0.00013 * w * w)
+}
+const CHAPPUIS = [0, 0.04, 0.13, 0.35, 0.68, 1.2, 1.8, 2.9, 3.9, 4.6, 5.1, 4, 2.9, 2.1, 1.4, 0.9, 0.6] // 1e-21 cm2, 400-720 nm
+const ozoneDepth = (nm) => {
+  const x = (nm - 400) / 20, i = Math.min(Math.floor(x), CHAPPUIS.length - 2)
+  return 0.00807 * (CHAPPUIS[i] + (x - i) * (CHAPPUIS[i + 1] - CHAPPUIS[i]))
+}
+
+/**
+ * What each wavelength adds to linear sRGB, scaled so that plain sunlight is white: the
+ * Sun as a black body, the CIE 1931 observer as fitted by Wyman et al. (2013).
+ */
+const BANDS = (() => {
+  const lobe = (nm, peak, below, above) => Math.exp(-0.5 * ((nm - peak) / (nm < peak ? below : above)) ** 2)
+  const bands = Array.from({ length: 33 }, (_, i) => {
+    const nm = 400 + 10 * i
+    const sun = nm ** -5 / (Math.exp(1.4388e7 / (nm * 5772)) - 1)
+    const x = 1.056 * lobe(nm, 599.8, 37.9, 31) + 0.362 * lobe(nm, 442, 16, 26.7) - 0.065 * lobe(nm, 501.1, 20.4, 26.2)
+    const y = 0.821 * lobe(nm, 568.8, 46.9, 40.5) + 0.286 * lobe(nm, 530.9, 16.3, 31.1)
+    const z = 1.217 * lobe(nm, 437, 11.8, 36) + 0.681 * lobe(nm, 459, 26, 13.8)
+    return {
+      air: airDepth(nm), ozone: ozoneDepth(nm),
+      rgb: [3.2406 * x - 1.5372 * y - 0.4986 * z, -0.9689 * x + 1.8758 * y + 0.0415 * z, 0.0557 * x - 0.204 * y + 1.057 * z]
+        .map((v) => v * sun),
+    }
+  })
+  const white = [0, 1, 2].map((k) => bands.reduce((sum, { rgb }) => sum + rgb[k], 0))
+  for (const band of bands) band.rgb = band.rgb.map((v, k) => v / white[k])
+  return bands
+})()
+
+/** Brightness to the eye of a linear sRGB colour. */
+export const luminance = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b
 
 /** Density of air relative to sea level, from the 1976 US Standard Atmosphere. */
 function airDensity(z) {
@@ -40,7 +73,7 @@ const ozoneDensity = (z) => Math.exp(-(((z - 22) / 7.5) ** 2)) / (7.5 * Math.sqr
 const clear = (h) => Math.min(1, 0.1 + 0.9 * (h / 13) ** 1.5)
 
 let rays = null
-/** Bending in radians and transmission in three colours of rays with lowest point h. */
+/** Bending in radians, and colour after the passage, of rays with lowest point h. */
 function grazingRays() {
   if (rays) return rays
   const list = []
@@ -59,7 +92,8 @@ function grazingRays() {
     list.push({
       h, dh,
       bend: REFRACTIVITY * path * gradient,
-      pass: AIR.map((a, i) => clear(h) * Math.exp(-path * ((a * air) / AIR_COLUMN + OZONE[i] * ozone))),
+      pass: [0, 1, 2].map((k) => clear(h) * BANDS.reduce((sum, band) =>
+        sum + band.rgb[k] * Math.exp(-path * ((band.air * air) / AIR_COLUMN + band.ozone * ozone)), 0)),
     })
   }
   return (rays = list)
@@ -77,8 +111,8 @@ const SUN_DISCS = (() => {
 })()
 
 /**
- * Light at a distance from the shadow's axis, as [red, green, blue] relative to full
- * sunlight.
+ * Light at a distance from the shadow's axis, in linear sRGB with full sunlight as white.
+ * The deepest reds lie outside sRGB, and have a slightly negative blue.
  * @param {number} rho distance from the axis, km
  * @param {number} moon distance of the Moon from the Earth, km
  * @param {number} sun distance of the Sun from the Earth, km
