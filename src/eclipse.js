@@ -1,7 +1,7 @@
 // Finding solar eclipses and describing them for the Earth as a whole.
 import { earthFixed } from './ephemeris.js'
 import {
-  EARTH_RADIUS, POLAR_RATIO, along, cross, dot, hitEarth, norm, placeInShadow, shadow, sub,
+  EARTH_RADIUS, POLAR_RATIO, along, cross, dot, hitEarth, norm, placeInShadow, shadow, strike, sub,
   surfaceNormal, toGeodetic, unit,
 } from './geometry.js'
 import { FIRST_YEAR, LAST_YEAR, search, searchDay, solarSaros } from './lunation.js'
@@ -105,16 +105,64 @@ export class Eclipse {
     return hit && placeInShadow(shade, hit).umbra
   }
 
+  /** How far the shadow axis passes outside the Earth's outline, and both cone radii there. */
+  #clearance(jd) {
+    const shade = this.shadowAt(jd)
+    const foot = axisFoot(shade)
+    const s = -dot(shade.body, shade.axis)
+    return { gap: norm(foot) - limbRadius(shade.axis, foot), penumbra: shade.penumbra(s), umbra: Math.abs(shade.umbra(s)) }
+  }
+
   /** Instants at which the penumbra first and last touches the Earth. */
   get contacts() {
     const clear = (t) => {
-      const shade = this.shadowAt(t)
-      const foot = axisFoot(shade)
-      return norm(foot) - limbRadius(shade.axis, foot) - shade.penumbra(-dot(shade.body, shade.axis))
+      const { gap, penumbra } = this.#clearance(t)
+      return gap - penumbra
     }
     const value = [bisect(clear, this.start, this.jd), bisect(clear, this.jd, this.end)]
     Object.defineProperty(this, 'contacts', { value })
     return value
+  }
+
+  /**
+   * The central shadow's outline on the ground at one instant, as strikes: a negative depth
+   * marks a point off the Earth. `left` and `right` are where it grazes the ground, neither
+   * covering nor uncovering it: the path's limits as seen travelling with the shadow.
+   * `corners` are the two points where the Earth's limb cuts the outline, if it does.
+   */
+  #outline(jd) {
+    const shade = this.shadowAt(jd)
+    const step = 5 / DAY
+    const before = this.shadowAt(jd - step), after = this.shadowAt(jd + step)
+    // Angles count from the Earth's centre, so that samples fall where the outline is deepest
+    // inside the limb and where it is shallowest: no cut is too short to be noticed.
+    const u = unit(axisFoot(shade))
+    const v = cross(shade.axis, u)
+    const edge = (q) => {
+      const rim = along(along([0, 0, 0], u, Math.cos(q)), v, Math.sin(q))
+      return strike(shade.apex, along(along([0, 0, 0], shade.axis, shade.cosU), rim, shade.sinU))
+    }
+    const clearance = (s, p) => {
+      const { miss, umbra } = placeInShadow(s, p)
+      return miss - Math.abs(umbra)
+    }
+    const drift = ({ point }) => clearance(after, point) - clearance(before, point)
+
+    const n = 24
+    const angle = (i) => (2 * Math.PI * i) / n
+    const rim = Array.from({ length: n + 1 }, (_, i) => edge(angle(i % n)))
+    const axis = strike(shade.body, shade.axis)
+    const motion = sub(strike(after.body, after.axis).point, strike(before.body, before.axis).point)
+    const leftward = cross(motion, shade.axis)
+    /** Where f changes sign around the outline, leftmost first. */
+    const crossings = (f) => {
+      const values = rim.map(f)
+      return rim.slice(1).flatMap((_, i) => (values[i] < 0 === values[i + 1] < 0 ? []
+        : [edge(bisect((q) => f(edge(q)), angle(i), angle(i + 1), 1e-6))]))
+        .sort((a, b) => dot(sub(b.point, a.point), leftward))
+    }
+    const grazed = crossings(drift)
+    return { axis, motion, left: grazed[0], right: grazed.at(-1), corners: crossings((e) => e.depth) }
   }
 
   /**
@@ -124,57 +172,57 @@ export class Eclipse {
    * Width is in km, duration in seconds.
    */
   pathAt(jd) {
-    const shade = this.shadowAt(jd)
-    const hit = hitEarth(shade.body, shade.axis)
-    if (!hit) return null
-    const step = 5 / DAY
-    const before = this.shadowAt(jd - step), after = this.shadowAt(jd + step)
-
-    const clearance = (s, p) => {
-      const { miss, umbra } = placeInShadow(s, p)
-      return miss - Math.abs(umbra)
-    }
-    // A path limit is a ground point grazed by the shadow: on its edge, and momentarily
-    // neither being covered nor uncovered.
-    const u = unit(cross(shade.axis, [0, 0, 1]))
-    const v = cross(shade.axis, u)
-    const edge = (q) => {
-      const rim = along(along([0, 0, 0], u, Math.cos(q)), v, Math.sin(q))
-      const ray = along(along([0, 0, 0], shade.axis, shade.cosU), rim, shade.sinU)
-      return hitEarth(shade.apex, ray)
-    }
-    const drift = (q) => {
-      const p = edge(q)
-      return p && clearance(after, p) - clearance(before, p)
-    }
-    const grazed = []
-    const n = 24
-    let last = drift(0)
-    for (let i = 1; i <= n; i++) {
-      const next = drift((2 * Math.PI * i) / n)
-      if (last !== null && next !== null && last < 0 !== next < 0) {
-        grazed.push(edge(bisect((q) => drift(q) ?? 0, (2 * Math.PI * (i - 1)) / n, (2 * Math.PI * i) / n, 1e-6)))
-      }
-      last = next
-    }
-
-    const umbra = placeInShadow(shade, hit).umbra
-    const up = surfaceNormal(hit)
-    const ahead = hitEarth(after.body, after.axis) ?? hit
-    const behind = hitEarth(before.body, before.axis) ?? hit
-    const leftward = unit(cross(up, sub(ahead, behind)))
-    const sideways = (p) => dot(sub(p, hit), leftward)
-    const left = grazed.find((p) => sideways(p) > 0) ?? null
-    const right = grazed.find((p) => sideways(p) < 0) ?? null
+    const { axis, motion, ...limits } = this.#outline(jd)
+    if (axis.depth < 0) return null
+    const hit = axis.point
+    const [left, right] = [limits.left, limits.right].map((e) => (e?.depth >= 0 ? e.point : null))
     return {
       jd,
-      total: umbra > 0,
+      total: placeInShadow(this.shadowAt(jd), hit).umbra > 0,
       center: toGeodetic(hit),
       left: left && toGeodetic(left),
       right: right && toGeodetic(right),
-      width: left && right && sideways(left) - sideways(right),
+      width: left && right && dot(sub(left, right), unit(cross(surfaceNormal(hit), motion))),
       duration: this.#durationAt(hit, jd),
     }
+  }
+
+  /**
+   * The ground the central shadow crosses, for drawing on a map: its outline at successive
+   * instants, closest together near sunrise and sunset, where it moves fastest. Each is
+   * {jd, center, left, right, limb}: `left` and `right` are the path's limits, or the ends of
+   * the outline where it runs off the Earth; `limb` is the pair of points between which the
+   * Sun is rising or setting inside the shadow, or null; `center` is null off the Earth.
+   *
+   * Between them, the lines left-right and limb pass over the whole path and nothing else,
+   * even when the axis itself misses the Earth. Empty for partial eclipses.
+   */
+  sweep(samples = 160) {
+    if (this.type === 'partial') return []
+    const outer = (t) => { const { gap, umbra } = this.#clearance(t); return gap - umbra }
+    const inner = (t) => { const { gap, umbra } = this.#clearance(t); return gap + umbra }
+    // The shadow touches the Earth, its axis does, it is wholly on it; then all that backwards.
+    const first = bisect(outer, this.start, this.jd), last = bisect(outer, this.jd, this.end)
+    const [a, b] = this.span ?? [first, last]
+    const whole = inner(this.jd) < 0 ? [bisect(inner, a, this.jd), bisect(inner, this.jd, b)] : []
+    const knots = [...new Set([first, a, ...whole, b, last])]
+    const times = knots.slice(1).flatMap((end, i) => {
+      const from = knots[i]
+      const n = Math.round(from < this.jd && end > this.jd ? samples * 0.6 : samples * 0.1)
+      return Array.from({ length: n }, (_, j) => from + ((end - from) * (1 - Math.cos((Math.PI * j) / n))) / 2)
+    })
+    return times.flatMap((jd) => {
+      const { axis, left, right, corners } = this.#outline(jd)
+      const ends = [left?.depth >= 0 ? left : corners[0], right?.depth >= 0 ? right : corners.at(-1)]
+      if (!ends[0] || !ends[1]) return []
+      return [{
+        jd,
+        center: axis.depth < 0 ? null : toGeodetic(axis.point),
+        left: toGeodetic(ends[0].point),
+        right: toGeodetic(ends[1].point),
+        limb: corners.length ? corners.map((e) => toGeodetic(e.point)) : null,
+      }]
+    })
   }
 
   /** Seconds of totality or annularity at a point on the central line. */

@@ -47,6 +47,7 @@ import { eclipseOn, eclipses, localEclipse, observer } from './src/index.js'
 const eclipse = eclipseOn('2027-08-02')
 eclipse.type                  // 'total'
 eclipse.pathAt(eclipse.jd)    // { center, left, right, width, duration, ... }
+eclipse.sweep()               // 影帶從日出端到日落端的橫切線，畫地圖用
 localEclipse(eclipse, observer(25.69, 32.64)).duration   // 全食秒數
 
 for (const e of eclipses(2026, 2030)) console.log(e.date, e.type)
@@ -72,6 +73,7 @@ moonAt(eclipse, taipei, eclipse.jd)       // 仰角、方位、影子在月面�
 | --- | --- | --- |
 | NASA 五千年日食目錄 | 1901–2100 年全部 452 次 | 種類與沙羅序列全部相同；食甚時刻差 1.7 秒以內；中心線上全食與環食長度差 0.7 秒以內 |
 | JPL DE440 星曆 | 1900–2100 年每個新月 | 影軸位置均方根誤差 0.5 公里，最大 2.1 公里 |
+| NASA 日食路徑表 | 2023–2028 年 5 次 | 影帶兩端的位置差 30 公里以內，因為 NASA 以太陽中心碰到地平線為準，這裡以最後看得到的太陽邊緣為準 |
 | 美國海軍天文台 | 4 組地點與日期 | 各接觸時刻差 3 秒以內 |
 
 月食：
